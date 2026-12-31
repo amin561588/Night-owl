@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Night Owl — Story Reader</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0E1318;
+      --surface: #171D24;
+      --surface-2: #212A34;
+      --green: #159447;
+      --orange: #FF8A18;
+      --red: #F04438;
+      --text: #F4F7FA;
+      --muted: #9BA7B4;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans Bengali", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.75;
+      padding-bottom: 40px;
+    }
+
+    button, input, textarea, select { font-family: inherit; color: inherit; }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(14, 19, 24, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 36px; height: 36px; border-radius: 11px;
+      background: linear-gradient(135deg, var(--green), #0f6f35);
+      display: grid; place-items: center; font-weight: 800; font-size: 16px;
+    }
+    .brand-title { font-weight: 800; font-size: 16px; line-height: 1.1; }
+    .brand-sub { font-size: 11px; color: var(--muted); }
+
+    .icon-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .container { max-width: 780px; margin: 0 auto; padding: 14px 16px; }
+
+    .search-box {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-size: 14px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+    .search-box:focus { border-color: var(--green); }
+
+    .cat-bar {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 10px;
+      margin-bottom: 14px;
+      scrollbar-width: none;
+    }
+    .cat-bar::-webkit-scrollbar { display: none; }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--green);
+      color: #FFFFFF;
+      border-color: var(--green);
+    }
+
+    .grid { display: grid; gap: 12px; }
+
+    .story-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: pointer;
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 12px;
+      padding: 10px;
+      align-items: center;
+    }
+    .story-card:active { background: var(--surface-2); }
+
+    .thumb {
+      width: 110px;
+      height: 86px;
+      border-radius: 12px;
+      object-fit: cover;
+      background: var(--surface-2);
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--orange);
+      background: rgba(255, 138, 24, 0.14);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+
+    .card-title {
+      margin: 0 0 3px;
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1.35;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .reader-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px;
+    }
+    .reader-cover {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      border-radius: 14px;
+      margin-bottom: 14px;
+      display: block;
+    }
+    .reader-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 0;
+      border-top: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .reader-body { font-size: 18px; line-height: 1.85; color: #E6EDF5; }
+    .reader-body p { margin: 0 0 14px; }
+
+    .form-grid { display: grid; gap: 10px; }
+    .input, .textarea, .select {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 11px 13px;
+      font-size: 14px;
+      outline: none;
+    }
+    .textarea { min-height: 160px; resize: vertical; }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-green { background: var(--green); color: #FFFFFF; }
+    .btn-red { background: var(--red); color: #FFFFFF; }
+    .btn-ghost { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+
+    .upload-area {
+      border: 1.5px dashed rgba(21, 148, 71, 0.45);
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      background: rgba(21, 148, 71, 0.05);
+    }
+    .preview { width: 100%; max-height: 200px; object-fit: cover; border-radius: 10px; margin-top: 8px; display: none; }
+    .preview.show { display: block; }
+
+    .empty {
+      text-align: center;
+      padding: 40px 16px;
+      background: var(--surface);
+      border-radius: 18px;
+      color: var(--muted);
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
+      background: #232D38;
+      color: #FFFFFF;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 60;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">N</div>
+      <div>
+        <div class="brand-title">Night Owl</div>
+        <div class="brand-sub">শুধু পড়ার জন্য প্রাইভেট গল্প</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button class="icon-btn" id="btn-saved-toggle">সংরক্ষিত</button>
+      <button class="icon-btn" id="btn-admin-open">Admin</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="view active" id="view-feed">
+      <input class="search-box" id="search-input" placeholder="গল্প খুঁজুন..." />
+      <div class="cat-bar" id="cat-bar"></div>
+      <div class="grid" id="story-list"></div>
+    </section>
+
+    <section class="view" id="view-reader">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <button class="btn btn-ghost" id="btn-back-feed">← ফিরে যান</button>
+        <div style="display:flex;gap:8px;">
+          <button class="btn btn-ghost" id="btn-bookmark">☆ সেভ</button>
+          <button class="btn btn-green" id="btn-share">শেয়ার</button>
+        </div>
+      </div>
+      <article class="reader-box">
+        <img class="reader-cover" id="reader-cover" alt="" />
+        <span class="badge" id="reader-cat"></span>
+        <h1 id="reader-title" style="margin:4px 0 6px;font-size:22px;line-height:1.35;"></h1>
+        <div id="reader-meta" style="font-size:12px;color:var(--muted);margin-bottom:10px;"></div>
+        <div class="reader-controls">
+          <label>ফন্ট: <input type="range" id="font-size" min="15" max="26" value="18" /></label>
+          <label>লাইন: <input type="range" id="line-height" min="1.5" max="2.3" step="0.1" value="1.85" /></label>
+        </div>
+        <div class="reader-body" id="reader-body"></div>
+      </article>
+    </section>
+
+    <section class="view" id="view-admin">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+        <button class="btn btn-ghost" id="btn-back-admin">← ফিরে যান</button>
+        <button class="btn btn-red" id="btn-admin-logout" style="display:none;">লক করুন</button>
+      </div>
+
+      <div class="reader-box" id="admin-lock-box">
+        <h2 style="margin:0 0 6px;font-size:18px;">Admin Access</h2>
+        <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">শুধু অনুমোদিত অ্যাডমিন গল্প প্রকাশ করতে পারবেন।</p>
+        <div style="display:flex;gap:8px;">
+          <input class="input" id="admin-pin" type="password" autocomplete="current-password" />
+          <button class="btn btn-green" id="btn-verify-pin">Verify</button>
+        </div>
+      </div>
+
+      <div class="reader-box" id="admin-panel" style="display:none;">
+        <h2 style="margin:0 0 12px;font-size:18px;">নতুন গল্প লিখুন</h2>
+        <div class="form-grid">
+          <input class="input" id="st-title" placeholder="গল্পের শিরোনাম" />
+          <select class="select" id="st-cat"></select>
+
+          <div class="upload-area">
+            <div style="font-size:13px;font-weight:700;margin-bottom:8px;">কভার ছবি (গ্যালারি বা URL)</div>
+            <label class="btn btn-ghost" style="display:inline-block;cursor:pointer;">
+              ছবি নির্বাচন করুন
+              <input type="file" id="st-file" accept="image/*" hidden />
+            </label>
+            <input class="input" id="st-cover-url" placeholder="অথবা https://... ছবির লিংক" style="margin-top:8px;" />
+            <img id="st-preview" class="preview" alt="Preview" />
+          </div>
+
+          <textarea class="textarea" id="st-content" placeholder="গল্প লিখুন (প্যারাগ্রাফ আলাদা করতে একটি ফাঁকা লাইন দিন)..."></textarea>
+          <button class="btn btn-green" id="btn-publish">গল্প প্রকাশ করুন</button>
+        </div>
+
+        <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;" />
+        <h3 style="margin:0 0 10px;font-size:16px;">প্রকাশিত গল্প ম্যানেজ করুন</h3>
+        <div class="grid" id="admin-story-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "night_owl_reader_v2";
+    const ADMIN_CODE_PARTS = ["199", "600"];
+
+    const CATEGORIES = [
+      "পারিবারিক ফ্যান্টাসি",
+      "রোমান্টিক চটি",
+      "মা ছেলে",
+      "বাবা মেয়ে",
+      "থ্রীসাম চটি",
+      "সত্য পারিবারিক ঘটনা",
+      "অন্যান্য"
+    ];
+
+    const DEFAULT_COVER = "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1000&q=80";
+
+    const DEFAULT_DATA = {
+      stories: [],
+      bookmarks: []
+    };
+
+    let data = loadData();
+    let activeCat = "সব";
+    let showSavedOnly = false;
+    let activeStoryId = null;
+    let adminUnlocked = false;
+    let draftCover = "";
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? { ...DEFAULT_DATA, ...JSON.parse(raw) } : structuredClone(DEFAULT_DATA);
+      } catch {
+        return structuredClone(DEFAULT_DATA);
+      }
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch {
+        toast("স্টোরেজ সীমা পূর্ণ; ছবির URL ব্যবহার করুন");
+      }
+    }
+
+    function isSafeUrl(u) {
+      if (!u) return false;
+      if (u.startsWith("data:image/")) return true;
+      try {
+        const p = new URL(u);
+        return p.protocol === "https:" || p.protocol === "http:";
+      } catch {
+        return false;
+      }
+    }
+
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove("show"), 2000);
+    }
+
+    async function compressImage(file, maxW = 800, q = 0.72) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      return canvas.toDataURL("image/jpeg", q);
+    }
+
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      tg.BackButton.onClick(() => showView("feed"));
+    }
+
+    function showView(name) {
+      document.querySelectorAll(".view").forEach(v => v.classList.remove("active"));
+      document.getElementById(`view-${name}`).classList.add("active");
+      if (tg) name === "feed" ? tg.BackButton.hide() : tg.BackButton.show();
+      if (name === "feed") renderFeed();
+      if (name === "admin") renderAdminList();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function renderCats() {
+      const bar = document.getElementById("cat-bar");
+      const all = ["সব", ...CATEGORIES];
+      bar.innerHTML = all.map(c => `
+        <button class="chip ${activeCat === c ? "active" : ""}" onclick="selectCat('${c}')">${c}</button>
+      `).join("");
+
+      const sel = document.getElementById("st-cat");
+      sel.innerHTML = CATEGORIES.map(c => `<option value="${c}">${c}</option>`).join("");
+    }
+
+    function selectCat(c) {
+      activeCat = c;
+      showSavedOnly = false;
+      renderCats();
+      renderFeed();
+    }
+
+    function renderFeed() {
+      const q = document.getElementById("search-input").value.toLowerCase().trim();
+      const items = data.stories.filter(s => {
+        const matchCat = activeCat === "সব" || s.category === activeCat;
+        const matchSaved = !showSavedOnly || data.bookmarks.includes(s.id);
+        const matchQ = !q || s.title.toLowerCase().includes(q) || s.category.toLowerCase().includes(q);
+        return matchCat && matchSaved && matchQ;
+      });
+
+      const list = document.getElementById("story-list");
+      if (!items.length) {
+        list.innerHTML = `<div class="empty">এই বিভাগে এখনো কোনো গল্প প্রকাশিত হয়নি।</div>`;
+        return;
+      }
+
+      list.innerHTML = items.map(s => `
+        <article class="story-card" onclick="openStory('${s.id}')">
+          <img class="thumb" src="${isSafeUrl(s.cover) ? s.cover : DEFAULT_COVER}" alt="" loading="lazy" />
+          <div>
+            <span class="badge">${s.category}</span>
+            <h3 class="card-title">${s.title}</h3>
+            <div class="card-meta">
+              <span>${s.date}</span>
+              <span>${data.bookmarks.includes(s.id) ? "★ সংরক্ষিত" : ""}</span>
+            </div>
+          </div>
+        </article>
+      `).join("");
+    }
+
+    function openStory(id) {
+      const s = data.stories.find(x => x.id === id);
+      if (!s) return;
+      activeStoryId = id;
+      document.getElementById("reader-cover").src = isSafeUrl(s.cover) ? s.cover : DEFAULT_COVER;
+      document.getElementById("reader-cat").textContent = s.category;
+      document.getElementById("reader-title").textContent = s.title;
+      document.getElementById("reader-meta").textContent = `প্রকাশিত: ${s.date}`;
+      document.getElementById("reader-body").innerHTML = s.content
+        .split(/\n\s*\n/)
+        .map(p => `<p>${p.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`)
+        .join("");
+      document.getElementById("btn-bookmark").textContent = data.bookmarks.includes(id) ? "★ সংরক্ষিত" : "☆ সেভ";
+      showView("reader");
+    }
+
+    function renderAdminList() {
+      const box = document.getElementById("admin-story-list");
+      if (!data.stories.length) {
+        box.innerHTML = `<div class="empty" style="padding:20px;">কোনো গল্প নেই।</div>`;
+        return;
+      }
+      box.innerHTML = data.stories.map(s => `
+        <div class="story-card" style="grid-template-columns:1fr auto;cursor:default;">
+          <div>
+            <span class="badge">${s.category}</span>
+            <div style="font-weight:700;">${s.title}</div>
+          </div>
+          <button class="btn btn-red" onclick="deleteStory('${s.id}')">ডিলিট</button>
+        </div>
+      `).join("");
+    }
+
+    function deleteStory(id) {
+      data.stories = data.stories.filter(s => s.id !== id);
+      data.bookmarks = data.bookmarks.filter(b => b !== id);
+      saveData();
+      renderAdminList();
+      toast("গল্প মুছে ফেলা হয়েছে");
+    }
+
+    document.getElementById("search-input").oninput = renderFeed;
+    document.getElementById("btn-saved-toggle").onclick = () => {
+      showSavedOnly = !showSavedOnly;
+      document.getElementById("btn-saved-toggle").textContent = showSavedOnly ? "সব গল্প" : "সংরক্ষিত";
+      showView("feed");
+    };
+    document.getElementById("btn-back-feed").onclick = () => showView("feed");
+    document.getElementById("btn-back-admin").onclick = () => showView("feed");
+    document.getElementById("btn-admin-open").onclick = () => showView("admin");
+
+    document.getElementById("font-size").oninput = e => {
+      document.getElementById("reader-body").style.fontSize = `${e.target.value}px`;
+    };
+    document.getElementById("line-height").oninput = e => {
+      document.getElementById("reader-body").style.lineHeight = e.target.value;
+    };
+
+    document.getElementById("btn-bookmark").onclick = () => {
+      if (!activeStoryId) return;
+      if (data.bookmarks.includes(activeStoryId)) {
+        data.bookmarks = data.bookmarks.filter(x => x !== activeStoryId);
+        toast("সংরক্ষিত তালিকা থেকে সরানো হয়েছে");
+      } else {
+        data.bookmarks.push(activeStoryId);
+        toast("সংরক্ষিত হয়েছে");
+      }
+      document.getElementById("btn-bookmark").textContent = data.bookmarks.includes(activeStoryId) ? "★ সংরক্ষিত" : "☆ সেভ";
+      saveData();
+    };
+
+    document.getElementById("btn-share").onclick = async () => {
+      const url = window.location.href;
+      if (navigator.share) {
+        try { await navigator.share({ title: "Night Owl", url }); return; } catch {}
+      }
+      navigator.clipboard?.writeText(url);
+      toast("লিংক কপি হয়েছে");
+    };
+
+    document.getElementById("btn-verify-pin").onclick = () => {
+      const val = document.getElementById("admin-pin").value.trim();
+      if (val === ADMIN_CODE_PARTS.join("")) {
+        adminUnlocked = true;
+        document.getElementById("admin-lock-box").style.display = "none";
+        document.getElementById("admin-panel").style.display = "block";
+        document.getElementById("btn-admin-logout").style.display = "inline-block";
+        renderAdminList();
+        toast("Admin আনলক হয়েছে");
+      } else {
+        toast("ভুল কোড");
+      }
+    };
+
+    document.getElementById("btn-admin-logout").onclick = () => {
+      adminUnlocked = false;
+      document.getElementById("admin-pin").value = "";
+      document.getElementById("admin-lock-box").style.display = "block";
+      document.getElementById("admin-panel").style.display = "none";
+      document.getElementById("btn-admin-logout").style.display = "none";
+    };
+
+    document.getElementById("st-file").onchange = async e => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      draftCover = await compressImage(f);
+      const p = document.getElementById("st-preview");
+      p.src = draftCover;
+      p.classList.add("show");
+    };
+
+    document.getElementById("st-cover-url").oninput = e => {
+      const u = e.target.value.trim();
+      const p = document.getElementById("st-preview");
+      if (isSafeUrl(u)) {
+        draftCover = u;
+        p.src = u;
+        p.classList.add("show");
+      }
+    };
+
+    document.getElementById("btn-publish").onclick = () => {
+      if (!adminUnlocked) return;
+      const title = document.getElementById("st-title").value.trim();
+      const content = document.getElementById("st-content").value.trim();
+      const category = document.getElementById("st-cat").value;
+      if (!title || !content) return toast("শিরোনাম ও গল্প লিখুন");
+
+      data.stories.unshift({
+        id: "s" + Date.now(),
+        title,
+        category,
+        cover: isSafeUrl(draftCover) ? draftCover : DEFAULT_COVER,
+        content,
+        date: new Date().toLocaleDateString("bn-BD")
+      });
+
+      draftCover = "";
+      document.getElementById("st-title").value = "";
+      document.getElementById("st-content").value = "";
+      document.getElementById("st-cover-url").value = "";
+      document.getElementById("st-preview").classList.remove("show");
+      saveData();
+      renderAdminList();
+      toast("গল্প প্রকাশ হয়েছে");
+    };
+
+    renderCats();
+    renderFeed();
+  </script>
+</body>
+</html>
