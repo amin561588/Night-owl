@@ -266,7 +266,9 @@
     <section class="view active" id="view-feed">
       <input class="search-box" id="search-input" placeholder="গল্প খুঁজুন..." />
       <div class="cat-bar" id="cat-bar"></div>
-      <div class="grid" id="story-list"></div>
+      <div class="grid" id="story-list">
+        <div class="empty">গল্প লোড হচ্ছে...</div>
+      </div>
     </section>
 
     <section class="view" id="view-reader">
@@ -298,7 +300,7 @@
 
       <div class="reader-box" id="admin-lock-box">
         <h2 style="margin:0 0 6px;font-size:18px;">Admin Access</h2>
-        <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">শুধু অনুমোদিত অ্যাডমিন গল্প প্রকাশ করতে পারবেন।</p>
+        <p style="margin:0 0 12px;font-size:13px;color:var(--muted);">শুধু অনুমোদিত অ্যাডমিন গল্প তৈরি করতে পারবেন।</p>
         <div style="display:flex;gap:8px;">
           <input class="input" id="admin-pin" type="password" autocomplete="current-password" />
           <button class="btn btn-green" id="btn-verify-pin">Verify</button>
@@ -322,7 +324,8 @@
           </div>
 
           <textarea class="textarea" id="st-content" placeholder="গল্প লিখুন (প্যারাগ্রাফ আলাদা করতে একটি ফাঁকা লাইন দিন)..."></textarea>
-          <button class="btn btn-green" id="btn-publish">গল্প প্রকাশ করুন</button>
+          <button class="btn btn-green" id="btn-publish">তালিকায় যোগ করুন</button>
+          <button class="btn btn-ghost" id="btn-copy-json">stories.json কপি করুন</button>
         </div>
 
         <hr style="border:none;border-top:1px solid var(--border);margin:18px 0;" />
@@ -335,7 +338,7 @@
   <div class="toast" id="toast"></div>
 
   <script>
-    const STORAGE_KEY = "night_owl_reader_v2";
+    const BOOKMARK_KEY = "night_owl_bookmarks_v1";
     const ADMIN_CODE_PARTS = ["199", "600"];
 
     const CATEGORIES = [
@@ -350,33 +353,38 @@
 
     const DEFAULT_COVER = "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=1000&q=80";
 
-    const DEFAULT_DATA = {
-      stories: [],
-      bookmarks: []
-    };
-
-    let data = loadData();
+    let stories = [];
+    let bookmarks = loadBookmarks();
     let activeCat = "সব";
     let showSavedOnly = false;
     let activeStoryId = null;
     let adminUnlocked = false;
     let draftCover = "";
 
-    function loadData() {
+    function loadBookmarks() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? { ...DEFAULT_DATA, ...JSON.parse(raw) } : structuredClone(DEFAULT_DATA);
+        return JSON.parse(localStorage.getItem(BOOKMARK_KEY)) || [];
       } catch {
-        return structuredClone(DEFAULT_DATA);
+        return [];
       }
     }
 
-    function saveData() {
+    function saveBookmarks() {
+      localStorage.setItem(BOOKMARK_KEY, JSON.stringify(bookmarks));
+    }
+
+    async function fetchStories() {
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        const res = await fetch(`./stories.json?v=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("fetch failed");
+        const data = await res.json();
+        stories = Array.isArray(data) ? data : [];
       } catch {
-        toast("স্টোরেজ সীমা পূর্ণ; ছবির URL ব্যবহার করুন");
+        stories = [];
+        toast("stories.json লোড করা যায়নি");
       }
+      renderFeed();
+      if (adminUnlocked) renderAdminList();
     }
 
     function isSafeUrl(u) {
@@ -447,9 +455,9 @@
 
     function renderFeed() {
       const q = document.getElementById("search-input").value.toLowerCase().trim();
-      const items = data.stories.filter(s => {
+      const items = stories.filter(s => {
         const matchCat = activeCat === "সব" || s.category === activeCat;
-        const matchSaved = !showSavedOnly || data.bookmarks.includes(s.id);
+        const matchSaved = !showSavedOnly || bookmarks.includes(s.id);
         const matchQ = !q || s.title.toLowerCase().includes(q) || s.category.toLowerCase().includes(q);
         return matchCat && matchSaved && matchQ;
       });
@@ -468,7 +476,7 @@
             <h3 class="card-title">${s.title}</h3>
             <div class="card-meta">
               <span>${s.date}</span>
-              <span>${data.bookmarks.includes(s.id) ? "★ সংরক্ষিত" : ""}</span>
+              <span>${bookmarks.includes(s.id) ? "★ সংরক্ষিত" : ""}</span>
             </div>
           </div>
         </article>
@@ -476,7 +484,7 @@
     }
 
     function openStory(id) {
-      const s = data.stories.find(x => x.id === id);
+      const s = stories.find(x => x.id === id);
       if (!s) return;
       activeStoryId = id;
       document.getElementById("reader-cover").src = isSafeUrl(s.cover) ? s.cover : DEFAULT_COVER;
@@ -487,17 +495,17 @@
         .split(/\n\s*\n/)
         .map(p => `<p>${p.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`)
         .join("");
-      document.getElementById("btn-bookmark").textContent = data.bookmarks.includes(id) ? "★ সংরক্ষিত" : "☆ সেভ";
+      document.getElementById("btn-bookmark").textContent = bookmarks.includes(id) ? "★ সংরক্ষিত" : "☆ সেভ";
       showView("reader");
     }
 
     function renderAdminList() {
       const box = document.getElementById("admin-story-list");
-      if (!data.stories.length) {
+      if (!stories.length) {
         box.innerHTML = `<div class="empty" style="padding:20px;">কোনো গল্প নেই।</div>`;
         return;
       }
-      box.innerHTML = data.stories.map(s => `
+      box.innerHTML = stories.map(s => `
         <div class="story-card" style="grid-template-columns:1fr auto;cursor:default;">
           <div>
             <span class="badge">${s.category}</span>
@@ -509,11 +517,12 @@
     }
 
     function deleteStory(id) {
-      data.stories = data.stories.filter(s => s.id !== id);
-      data.bookmarks = data.bookmarks.filter(b => b !== id);
-      saveData();
+      stories = stories.filter(s => s.id !== id);
+      bookmarks = bookmarks.filter(b => b !== id);
+      saveBookmarks();
       renderAdminList();
-      toast("গল্প মুছে ফেলা হয়েছে");
+      renderFeed();
+      toast("তালিকা থেকে বাদ দেওয়া হয়েছে — JSON কপি করে আপডেট করুন");
     }
 
     document.getElementById("search-input").oninput = renderFeed;
@@ -535,15 +544,15 @@
 
     document.getElementById("btn-bookmark").onclick = () => {
       if (!activeStoryId) return;
-      if (data.bookmarks.includes(activeStoryId)) {
-        data.bookmarks = data.bookmarks.filter(x => x !== activeStoryId);
+      if (bookmarks.includes(activeStoryId)) {
+        bookmarks = bookmarks.filter(x => x !== activeStoryId);
         toast("সংরক্ষিত তালিকা থেকে সরানো হয়েছে");
       } else {
-        data.bookmarks.push(activeStoryId);
+        bookmarks.push(activeStoryId);
         toast("সংরক্ষিত হয়েছে");
       }
-      document.getElementById("btn-bookmark").textContent = data.bookmarks.includes(activeStoryId) ? "★ সংরক্ষিত" : "☆ সেভ";
-      saveData();
+      document.getElementById("btn-bookmark").textContent = bookmarks.includes(activeStoryId) ? "★ সংরক্ষিত" : "☆ সেভ";
+      saveBookmarks();
     };
 
     document.getElementById("btn-share").onclick = async () => {
@@ -603,27 +612,38 @@
       const category = document.getElementById("st-cat").value;
       if (!title || !content) return toast("শিরোনাম ও গল্প লিখুন");
 
-      data.stories.unshift({
+      const newStory = {
         id: "s" + Date.now(),
         title,
         category,
         cover: isSafeUrl(draftCover) ? draftCover : DEFAULT_COVER,
         content,
         date: new Date().toLocaleDateString("bn-BD")
-      });
+      };
 
+      stories.unshift(newStory);
       draftCover = "";
       document.getElementById("st-title").value = "";
       document.getElementById("st-content").value = "";
       document.getElementById("st-cover-url").value = "";
       document.getElementById("st-preview").classList.remove("show");
-      saveData();
       renderAdminList();
-      toast("গল্প প্রকাশ হয়েছে");
+      renderFeed();
+      toast("তালিকায় যোগ হয়েছে — stories.json কপি করুন");
+    };
+
+    document.getElementById("btn-copy-json").onclick = async () => {
+      const jsonText = JSON.stringify(stories, null, 2);
+      try {
+        await navigator.clipboard.writeText(jsonText);
+        toast("JSON কপি হয়েছে");
+      } catch {
+        toast("কপি করা যায়নি");
+      }
     };
 
     renderCats();
-    renderFeed();
+    fetchStories();
   </script>
 </body>
 </html>
